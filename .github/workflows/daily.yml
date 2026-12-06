@@ -118,3 +118,12 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+      - name: Sentry check-in
+        if: always()
+        env:
+          DSN: ${{ secrets.SENTRY_CRON_DSN }}
+          STATUS: ${{ job.status == 'success' && 'ok' || 'error' }}
+        run: |
+          [ -z "$DSN" ] && exit 0
+          K=${DSN#https://}; K=${K%%@*}; H=${DSN#*@}; H=${H%%/*}; P=${DSN##*/}
+          curl -fsS --max-time 15 -X POST "https://$H/api/$P/cron/manus-iptv-data-daily/$K/" -H 'Content-Type: application/json'             -d '{"status":"'"$STATUS"'","monitor_config":{"schedule":{"type":"crontab","value":"30 20 * * *"},"checkin_margin":60,"max_runtime":90,"failure_issue_threshold":1,"timezone":"UTC"}}' || true
